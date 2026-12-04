@@ -30,7 +30,7 @@
 		"oxfmt": "^0.80.0",
 		"oxlint": "^1.95.0",
 		"typescript": "7.0.2",
-		"oxlint-tsgolint": "7.0.2008",
+		"oxlint-tsgolint": "7.0.2009",
 		"markdownlint-cli2": "^0.24.2"
 	},
 	"devEngines": {
