@@ -27,8 +27,8 @@
 		"@biomejs/biome": "^2.6.9",
 		"@google/clasp": "3.4.1",
 		"@types/node": "26.6.11",
-		"oxfmt": "^0.80.0",
-		"oxlint": "^1.95.0",
+		"oxfmt": "^0.81.0",
+		"oxlint": "^1.96.0",
 		"typescript": "7.0.2",
 		"oxlint-tsgolint": "7.0.2009",
 		"markdownlint-cli2": "^0.24.2"
