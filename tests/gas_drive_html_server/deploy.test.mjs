@@ -37,7 +37,7 @@ const write = (name, value) => fs.writeFileSync(path.join(remote, name), JSON.st
 const output = (value) => console.log(JSON.stringify(value));
 
 if (args.includes("--version")) {
-  console.log("3.4.1");
+  console.log(process.env.MOCK_CLASP_VERSION || "3.4.1");
   process.exit(0);
 }
 if (!command) process.exit(11);
@@ -57,6 +57,7 @@ const call = {
   hasJson: args.includes("--json"),
   path: process.env.PATH,
   claspConfigAuth: process.env.clasp_config_auth ?? null,
+  claspEnableUserHints: process.env.CLASP_ENABLE_USER_HINTS ?? null,
 };
 fs.appendFileSync(path.join(remote, "calls.json"), JSON.stringify(call) + "\\n");
 if (!projectExists || !fs.existsSync(ignorePath)) process.exit(12);
@@ -121,12 +122,15 @@ if (command === "create-script") {
   const index = args.indexOf(command);
   const deploymentId = args[index + 1];
   const versionNumber = Number(args[args.indexOf("--versionNumber") + 1]);
+  const descIdx = args.indexOf("--description");
+  const description = descIdx === -1 ? "" : args[descIdx + 1];
   const list = deployments();
   const selected = list.find((item) => item.deploymentId === deploymentId);
   if (!selected) process.exit(15);
   selected.versionNumber = versionNumber;
+  selected.description = description;
   write("deployments.json", list);
-  output({ deploymentId, versionNumber });
+  output({ deploymentId, versionNumber, description });
 } else if (command === "list-deployments") {
   binding();
   output(deployments());
@@ -206,7 +210,19 @@ function fixture(t, options = {}) {
 	);
 	fs.writeFileSync(
 		path.join(remote, "deployments.json"),
-		JSON.stringify(options.existing ? [{ deploymentId: "DEPLOY_EXISTING", versionNumber: 1 }] : []),
+		JSON.stringify(
+			options.existing
+				? [
+						{
+							deploymentId: "DEPLOY_EXISTING",
+							versionNumber: 1,
+							...(options.deploymentDescription !== undefined
+								? { description: options.deploymentDescription }
+								: {}),
+						},
+					]
+				: [],
+		),
 	);
 
 	const run = (args, extraEnv = {}) =>
@@ -508,3 +524,66 @@ for (const scenario of cloneValidationCases) {
 		assert.equal(f.calls().some((call) => call.command === "push"), false);
 	});
 }
+
+test("fresh deployment canonicalizes symlinked workdir parent paths", (t) => {
+	const f = fixture(t);
+	const realParent = path.join(f.base, "real-parent");
+	const linkParent = path.join(f.base, "link-parent");
+	fs.mkdirSync(realParent);
+	fs.symlinkSync(realParent, linkParent);
+	const symlinkWork = path.join(linkParent, "new-work");
+	const expectedWork = path.join(fs.realpathSync(realParent), "new-work");
+	const result = f.run([
+		"--folder-id",
+		rootA,
+		"--workdir",
+		symlinkWork,
+		"--new-project",
+		"Drive HTML directory",
+	]);
+	assert.equal(result.status, 0, result.stderr);
+	const calls = f.calls();
+	assert.ok(calls.length > 0);
+	assert.ok(calls.every((call) => call.cwd.startsWith(expectedWork + path.sep)));
+	assert.ok(
+		calls.every((call) => call.projectPath.startsWith(expectedWork + path.sep)),
+	);
+});
+
+test("fresh deployment strips CLASP_ENABLE_USER_HINTS from child environment", (t) => {
+	const f = fixture(t);
+	const result = f.run(f.newArgs(), { CLASP_ENABLE_USER_HINTS: "true" });
+	assert.equal(result.status, 0, result.stderr);
+	assert.ok(f.calls().every((call) => call.claspEnableUserHints === null));
+});
+
+test("deployer rejects clasp v2 and prefers localBin over an older PATH clasp", (t) => {
+	const f = fixture(t);
+	const oldResult = f.run(f.newArgs(), { MOCK_CLASP_VERSION: "2.4.2" });
+	assert.equal(oldResult.status, 1);
+	assert.match(oldResult.stderr, /@google\/clasp CLI \(>=3\) was not found/);
+
+	const f2 = fixture(t);
+	const globalBin = path.join(f2.base, "global-bin");
+	fs.mkdirSync(globalBin);
+	fs.writeFileSync(
+		path.join(globalBin, "clasp"),
+		`#!${process.execPath}\nconsole.log("2.4.2");\n`,
+		{ mode: 0o755 },
+	);
+	const winResult = f2.run(f2.newArgs(), { PATH: globalBin });
+	assert.equal(winResult.status, 0, winResult.stderr);
+});
+
+test("existing deployment preserves custom deployment description on update", (t) => {
+	const f = fixture(t, {
+		existing: true,
+		deploymentDescription: "Production HTML directory",
+	});
+	const result = f.run(f.updateArgs());
+	assert.equal(result.status, 0, result.stderr);
+	assert.equal(
+		f.remote("deployments.json")[0].description,
+		"Production HTML directory",
+	);
+});

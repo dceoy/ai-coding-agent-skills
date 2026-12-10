@@ -11,31 +11,41 @@ function iterator(items) {
   let i = 0;
   return { hasNext: () => i < items.length, next: () => items[i++] };
 }
-function folder(id, name, parents = []) {
+function folder(id, name, parents = [], trashed = false) {
   return { getId: () => id, getName: () => name, getParents: () => iterator(parents),
     getFolders: () => iterator([]), getFiles: () => iterator([]),
-    getLastUpdated: () => new Date("2026-10-14"), getSize: () => 0 };
+    getLastUpdated: () => new Date("2026-10-14"), getSize: () => 0,
+    isTrashed: () => trashed };
 }
-function file(id, name, parents, mime = "text/html") {
+function file(id, name, parents, { mime = "text/html", trashed = false } = {}) {
   return { getId: () => id, getName: () => name, getParents: () => iterator(parents),
     getMimeType: () => mime, getSize: () => 50,
     getLastUpdated: () => new Date("2026-10-14"),
-    getBlob: () => ({ getDataAsString: () => "<h1>Valid HTML</h1>" }) };
+    getBlob: () => ({ getDataAsString: () => "<h1>Valid HTML</h1>" }),
+    isTrashed: () => trashed };
 }
 function setup() {
   const root = folder("abcdefghijROOT123456789", "reports");
   const sub = folder("abcdefghijSUB123456789", "monthly", [root]);
+  const trashedSub = folder("abcdefghijTRSUB1234567", "deleted", [root], true);
   const other = folder("abcdefghijOUT123456789", "other");
   const good = file("abcdefghijHTML123456789", "report.html", [sub]);
+  const trashedFile = file("abcdefghijTRFILE123456", "deleted.html", [sub], { trashed: true });
+  const underTrashedSub = file("abcdefghijIN_TRSUB1234", "child.html", [trashedSub]);
   const outside = file("abcdefghijBAD123456789", "secret.html", [other]);
-  const htmlSpoof = file("abcdefghijSPF123456789", "malware.html", [root], "text/plain");
+  const htmlSpoof = file("abcdefghijSPF123456789", "malware.html", [root], { mime: "text/plain" });
   root.getFolders = () => iterator([sub]);
   root.getFiles = () => iterator([htmlSpoof]);
   sub.getFiles = () => iterator([good]);
-  const folders = Object.fromEntries([root, sub, other].map(x => [x.getId(), x]));
-  const files = Object.fromEntries([good, outside, htmlSpoof].map(x => [x.getId(), x]));
+  const folders = Object.fromEntries([root, sub, trashedSub, other].map(x => [x.getId(), x]));
+  const files = Object.fromEntries([good, trashedFile, underTrashedSub, outside, htmlSpoof].map(x => [x.getId(), x]));
   const rendered = [];
-  const output = content => ({ content, setTitle(title) { this.title = title; return this; } });
+  const output = content => ({
+    content,
+    metaTags: [],
+    setTitle(title) { this.title = title; return this; },
+    addMetaTag(name, value) { this.metaTags.push([name, value]); return this; },
+  });
   const context = vm.createContext({
     DriveApp: {
       getFolderById: id => { if (!folders[id]) { throw Error("Missing");  }return folders[id]; },
@@ -52,7 +62,7 @@ function setup() {
     ScriptApp: { getService: () => ({ getUrl: () => "https://script.google.com/macros/s/DEPLOY/exec" }) },
   });
   vm.runInContext(code, context);
-  return { context, rendered };
+  return { context, rendered, root };
 }
 
 test("indexes folder, filters non-HTML and links by Drive ID", () => {
@@ -96,4 +106,23 @@ test("deployer rejects unsafe arguments before any clasp operation", () => {
     "--workdir", "/tmp/not-used", "--new-project", "Test"], { encoding: "utf8" });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Valid --folder-id required/);
+});
+
+test("denies trashed files, trashed subfolders, descendants of trashed folders, and trashed root", () => {
+  const { context, root } = setup();
+  for (const id of ["abcdefghijTRFILE123456", "abcdefghijIN_TRSUB1234"]) {
+    assert.equal(context.doGet({ parameter: { file: id } }).content, "<p>Page unavailable.</p>");
+  }
+  assert.equal(context.doGet({ parameter: { dir: "abcdefghijTRSUB1234567" } }).content, "<p>Page unavailable.</p>");
+  root.isTrashed = () => true;
+  assert.equal(context.doGet({ parameter: {} }).content, "<p>Page unavailable.</p>");
+  assert.equal(context.doGet({ parameter: { file: "abcdefghijHTML123456789" } }).content, "<p>Page unavailable.</p>");
+});
+
+test("sets responsive viewport meta tag on both index and file responses", () => {
+  const { context } = setup();
+  const indexRes = context.doGet({ parameter: {} });
+  const fileRes = context.doGet({ parameter: { file: "abcdefghijHTML123456789" } });
+  assert.deepEqual(indexRes.metaTags, [["viewport", "width=device-width, initial-scale=1"]]);
+  assert.deepEqual(fileRes.metaTags, [["viewport", "width=device-width, initial-scale=1"]]);
 });
