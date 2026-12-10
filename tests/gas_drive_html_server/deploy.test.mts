@@ -1,29 +1,78 @@
-// biome-ignore-all format: Preserve standalone, independently reviewed tests.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { test } from "node:test";
+
+interface Manifest extends Record<string, unknown> {
+	oauthScopes: string[];
+	webapp?: Record<string, unknown>;
+}
+
+interface CallRecord {
+	command: string;
+	args: string[];
+	cwd: string;
+	projectPath: string;
+	projectExists: boolean;
+	projectIsDirectory: boolean;
+	hasJson: boolean;
+	path: string;
+	claspConfigAuth: string | null;
+	claspEnableUserHints: string | null;
+}
+
+interface DeploymentState {
+	stage?: string;
+	folderId?: string;
+	scriptId?: string;
+	deploymentId?: string;
+	url?: string;
+	failure?: string;
+}
+
+interface DeploymentRecord {
+	deploymentId: string;
+	versionNumber: number;
+	description?: string;
+}
+
+interface FixtureOptions {
+	existing?: boolean;
+	headRoot?: string | null;
+	productionRoot?: string | null;
+	headManifest?: Record<string, unknown>;
+	productionManifest?: Record<string, unknown>;
+	headManifestText?: string;
+	productionManifestText?: string;
+	deploymentDescription?: string;
+	cloneMode?: string;
+	browserPresent?: boolean;
+}
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const sourceDeploy = path.join(
 	root,
 	"skills/gas-drive-html-server/scripts/deploy.mjs",
 );
-const sourceTemplates = path.join(root, "skills/gas-drive-html-server/templates");
+const sourceTemplates = path.join(
+	root,
+	"skills/gas-drive-html-server/templates",
+);
 const rootA = "abcdefghijROOT000000000001";
 const rootB = "abcdefghijROOT000000000002";
 const deploymentUrl = "https://script.google.com/macros/s/DEPLOY_EXISTING/exec";
 const templateManifest = JSON.parse(
 	fs.readFileSync(path.join(sourceTemplates, "appsscript.json"), "utf8"),
-);
-const manifest = {
+) as Manifest;
+const manifest: Manifest = {
 	...templateManifest,
 	webapp: { access: "MYSELF", executeAs: "USER_DEPLOYING" },
 };
-const manifestText = (value) => JSON.stringify(value, null, 2) + "\n";
+const manifestText = (value: Record<string, unknown>) =>
+	`${JSON.stringify(value, null, 2)}\n`;
 
 const mockClasp = `#!${process.execPath}
 const fs = require("node:fs");
@@ -149,19 +198,22 @@ if (command === "create-script") {
 }
 `;
 
-function codeWithRoot(template, folderId) {
-	if (folderId === null) {
+function codeWithRoot(template: string, folderId: string | null | undefined) {
+	if (folderId === null || folderId === undefined) {
 		return template.replace(/^const ROOT_FOLDER_ID = .*;\n/m, "");
 	}
 	return template.replace("__ROOT_FOLDER_ID__", folderId);
 }
 
-function fixture(t, options = {}) {
+function fixture(t: TestContext, options: FixtureOptions = {}) {
 	const base = fs.mkdtempSync(path.join(os.tmpdir(), "gas drive server "));
 	t.after(() => fs.rmSync(base, { recursive: true, force: true }));
 	const bundle = path.join(base, "bundle");
 	const deployDir = path.join(bundle, "skills/gas-drive-html-server/scripts");
-	const templateDir = path.join(bundle, "skills/gas-drive-html-server/templates");
+	const templateDir = path.join(
+		bundle,
+		"skills/gas-drive-html-server/templates",
+	);
 	const localBin = path.join(bundle, "node_modules/.bin");
 	const toolPath = path.join(base, "empty-path");
 	const remote = path.join(base, "remote");
@@ -173,12 +225,20 @@ function fixture(t, options = {}) {
 	fs.mkdirSync(remote);
 	fs.copyFileSync(sourceDeploy, path.join(deployDir, "deploy.mjs"));
 	for (const name of ["Code.gs", "Index.html", "appsscript.json"]) {
-		fs.copyFileSync(path.join(sourceTemplates, name), path.join(templateDir, name));
+		fs.copyFileSync(
+			path.join(sourceTemplates, name),
+			path.join(templateDir, name),
+		);
 	}
 	fs.writeFileSync(path.join(localBin, "clasp"), mockClasp, { mode: 0o755 });
 
-	const template = fs.readFileSync(path.join(sourceTemplates, "Code.gs"), "utf8");
-	const headRoot = Object.hasOwn(options, "headRoot") ? options.headRoot : rootA;
+	const template = fs.readFileSync(
+		path.join(sourceTemplates, "Code.gs"),
+		"utf8",
+	);
+	const headRoot = Object.hasOwn(options, "headRoot")
+		? options.headRoot
+		: rootA;
 	const productionRoot = Object.hasOwn(options, "productionRoot")
 		? options.productionRoot
 		: headRoot;
@@ -203,7 +263,10 @@ function fixture(t, options = {}) {
 			}
 		: {};
 	fs.writeFileSync(path.join(remote, "calls.json"), "");
-	fs.writeFileSync(path.join(remote, "current.json"), JSON.stringify(existingFiles));
+	fs.writeFileSync(
+		path.join(remote, "current.json"),
+		JSON.stringify(existingFiles),
+	);
 	fs.writeFileSync(
 		path.join(remote, "versions.json"),
 		JSON.stringify(options.existing ? { "1": deployedFiles } : {}),
@@ -225,7 +288,7 @@ function fixture(t, options = {}) {
 		),
 	);
 
-	const run = (args, extraEnv = {}) =>
+	const run = (args: string[], extraEnv: Record<string, string> = {}) =>
 		spawnSync(process.execPath, [path.join(deployDir, "deploy.mjs"), ...args], {
 			encoding: "utf8",
 			env: {
@@ -245,7 +308,11 @@ function fixture(t, options = {}) {
 		"--new-project",
 		"Drive HTML directory",
 	];
-	const updateArgs = (folderId = rootA, allowFolderChange = false, extra = []) => [
+	const updateArgs = (
+		folderId = rootA,
+		allowFolderChange = false,
+		extra: string[] = [],
+	) => [
 		"--folder-id",
 		folderId,
 		"--workdir",
@@ -265,9 +332,25 @@ function fixture(t, options = {}) {
 		run,
 		newArgs,
 		updateArgs,
-		calls: () => fs.readFileSync(path.join(remote, "calls.json"), "utf8").trim().split("\n").filter(Boolean).map(JSON.parse),
-		state: () => JSON.parse(fs.readFileSync(path.join(work, "deployment.json"), "utf8")),
-		remote: (name) => JSON.parse(fs.readFileSync(path.join(remote, name), "utf8")),
+		calls: (): CallRecord[] =>
+			fs
+				.readFileSync(path.join(remote, "calls.json"), "utf8")
+				.trim()
+				.split("\n")
+				.filter(Boolean)
+				.map((line) => JSON.parse(line) as CallRecord),
+		state: (): DeploymentState =>
+			JSON.parse(
+				fs.readFileSync(path.join(work, "deployment.json"), "utf8"),
+			) as DeploymentState,
+		remoteFiles: (): Record<string, string> =>
+			JSON.parse(
+				fs.readFileSync(path.join(remote, "current.json"), "utf8"),
+			) as Record<string, string>,
+		remoteDeployments: (): DeploymentRecord[] =>
+			JSON.parse(
+				fs.readFileSync(path.join(remote, "deployments.json"), "utf8"),
+			) as DeploymentRecord[],
 	};
 }
 
@@ -275,14 +358,19 @@ test("fresh deployment creates and verifies using the local clasp and normalized
 	const f = fixture(t);
 	const result = f.run(f.newArgs());
 	assert.equal(result.status, 0, result.stderr);
-	const output = JSON.parse(result.stdout);
+	const output = JSON.parse(result.stdout) as DeploymentState;
 	assert.equal(output.stage, "verified");
 	assert.equal(output.scriptId, "SCRIPT_NEW");
 	assert.equal(output.deploymentId, "DEPLOY_NEW");
-	assert.equal(output.url, "https://script.google.com/macros/s/DEPLOY_NEW/exec");
+	assert.equal(
+		output.url,
+		"https://script.google.com/macros/s/DEPLOY_NEW/exec",
+	);
 	const calls = f.calls();
 	const create = calls.find((call) => call.command === "create-script");
 	const push = calls.find((call) => call.command === "push");
+	assert.ok(create);
+	assert.ok(push);
 	assert.equal(create.projectPath, create.cwd);
 	assert.equal(create.projectIsDirectory, true);
 	assert.ok(push.args.includes("--force"));
@@ -297,12 +385,15 @@ test("fresh deployment creates and verifies using the local clasp and normalized
 		),
 		JSON.stringify(calls.map((call) => [call.path, f.localBin])),
 	);
-	assert.ok(calls.some((call) => call.command === "open-web-app" && call.hasJson));
+	assert.ok(
+		calls.some((call) => call.command === "open-web-app" && call.hasJson),
+	);
+	const remoteCode = String(f.remoteFiles()["Code.gs"]);
 	assert.ok(
 		[
 			`const ROOT_FOLDER_ID = '${rootA}';`,
 			`const ROOT_FOLDER_ID = "${rootA}";`,
-		].some((line) => f.remote("current.json")["Code.gs"].includes(line)),
+		].some((line) => remoteCode.includes(line)),
 	);
 });
 
@@ -320,15 +411,25 @@ test("existing deployment normalizes Code.js clones and retains its URL and depl
 	const f = fixture(t, { existing: true, browserPresent: true });
 	const result = f.run(f.updateArgs());
 	assert.equal(result.status, 0, result.stderr);
-	const output = JSON.parse(result.stdout);
+	const output = JSON.parse(result.stdout) as DeploymentState;
 	assert.equal(output.stage, "verified");
 	assert.equal(output.deploymentId, "DEPLOY_EXISTING");
 	assert.equal(output.url, deploymentUrl);
-	assert.equal(f.remote("deployments.json")[0].deploymentId, "DEPLOY_EXISTING");
-	assert.ok(f.calls().filter((call) => call.command === "clone-script").length >= 4);
-	assert.ok(f.calls().filter((call) => call.command === "open-web-app").every((call) => call.hasJson));
+	assert.equal(f.remoteDeployments()[0]?.deploymentId, "DEPLOY_EXISTING");
+	assert.ok(
+		f.calls().filter((call) => call.command === "clone-script").length >= 4,
+	);
+	assert.ok(
+		f
+			.calls()
+			.filter((call) => call.command === "open-web-app")
+			.every((call) => call.hasJson),
+	);
 	assert.equal(
-		f.calls().find((call) => call.command === "push").args.includes("--force"),
+		f
+			.calls()
+			.find((call) => call.command === "push")
+			?.args.includes("--force"),
 		false,
 	);
 });
@@ -344,15 +445,13 @@ test("existing deployment forces formatting-only manifest normalization", (t) =>
 	assert.equal(result.status, 0, result.stderr);
 	assert.equal(f.state().stage, "verified");
 	assert.ok(
-		f.calls()
+		f
+			.calls()
 			.find((call) => call.command === "push")
-			.args.includes("--force"),
+			?.args.includes("--force"),
 	);
-	assert.equal(
-		f.remote("current.json")["appsscript.json"],
-		manifestText(manifest),
-	);
-	assert.equal(f.remote("deployments.json")[0].deploymentId, "DEPLOY_EXISTING");
+	assert.equal(f.remoteFiles()["appsscript.json"], manifestText(manifest));
+	assert.equal(f.remoteDeployments()[0]?.deploymentId, "DEPLOY_EXISTING");
 });
 
 test("an approved policy change forces the manifest push and retains deployment identity", (t) => {
@@ -370,56 +469,80 @@ test("an approved policy change forces the manifest push and retains deployment 
 	assert.equal(result.status, 0, result.stderr);
 	assert.equal(f.state().stage, "verified");
 	assert.ok(
-		f.calls()
+		f
+			.calls()
 			.find((call) => call.command === "push")
-			.args.includes("--force"),
+			?.args.includes("--force"),
 	);
 	assert.equal(f.state().deploymentId, "DEPLOY_EXISTING");
 	assert.equal(f.state().url, deploymentUrl);
 });
 
-const customManifestCases = [
+interface CustomManifestCase {
+	name: string;
+	options: FixtureOptions;
+}
+
+const customManifestCases: CustomManifestCase[] = [
 	{
 		name: "missing HEAD scope configuration",
-		headManifest: Object.fromEntries(
-			Object.entries(manifest).filter(([name]) => name !== "oauthScopes"),
-		),
+		options: {
+			headManifest: Object.fromEntries(
+				Object.entries(manifest).filter(([name]) => name !== "oauthScopes"),
+			),
+		},
 	},
 	{
 		name: "custom production scopes",
-		productionManifest: {
-			...manifest,
-			oauthScopes: [...manifest.oauthScopes, "https://www.googleapis.com/auth/script.external_request"],
+		options: {
+			productionManifest: {
+				...manifest,
+				oauthScopes: [
+					...manifest.oauthScopes,
+					"https://www.googleapis.com/auth/script.external_request",
+				],
+			},
 		},
 	},
 	{
 		name: "custom HEAD manifest field",
-		headManifest: { ...manifest, dependencies: { enabledAdvancedServices: [] } },
+		options: {
+			headManifest: {
+				...manifest,
+				dependencies: { enabledAdvancedServices: [] },
+			},
+		},
 	},
 	{
 		name: "custom production Web App field",
-		productionManifest: {
-			...manifest,
-			webapp: { ...manifest.webapp, executeApi: "MYSELF" },
+		options: {
+			productionManifest: {
+				...manifest,
+				webapp: { ...manifest.webapp, executeApi: "MYSELF" },
+			},
 		},
 	},
 ];
 
 for (const scenario of customManifestCases) {
 	test(`manifest validation rejects ${scenario.name}`, (t) => {
-		const f = fixture(t, { existing: true, ...scenario });
-		const beforeFiles = f.remote("current.json");
-		const beforeDeployments = f.remote("deployments.json");
-		const result = f.run(
-			f.updateArgs(rootA, true, ["--allow-policy-change"]),
-		);
+		const f = fixture(t, { existing: true, ...scenario.options });
+		const beforeFiles = f.remoteFiles();
+		const beforeDeployments = f.remoteDeployments();
+		const result = f.run(f.updateArgs(rootA, true, ["--allow-policy-change"]));
 		assert.equal(result.status, 1);
 		assert.equal(f.state().stage, "clone existing project");
-		assert.match(f.state().failure, /Remote manifest settings differ/);
-		assert.equal(f.calls().some((call) => call.command === "push"), false);
-		assert.equal(f.calls().some((call) => call.command === "create-version"), false);
-		assert.deepEqual(f.remote("current.json"), beforeFiles);
-		assert.deepEqual(f.remote("deployments.json"), beforeDeployments);
+		assert.match(f.state().failure ?? "", /Remote manifest settings differ/);
+		assert.equal(
+			f.calls().some((call) => call.command === "push"),
+			false,
+		);
+		assert.equal(
+			f.calls().some((call) => call.command === "create-version"),
+			false,
+		);
+		assert.deepEqual(f.remoteFiles(), beforeFiles);
+		assert.deepEqual(f.remoteDeployments(), beforeDeployments);
 	});
 }
 
@@ -483,15 +606,43 @@ for (const scenario of rootAuthorizationCases) {
 		assert.equal(state.stage, scenario.stage);
 		assert.equal(state.deploymentId, "DEPLOY_EXISTING");
 		assert.equal(state.url ?? null, scenario.url);
-		assert.equal(f.calls().some((call) => call.command === "push"), scenario.pushed);
+		assert.equal(
+			f.calls().some((call) => call.command === "push"),
+			scenario.pushed,
+		);
 	});
 }
 
-const invalidRootCases = [
-	{ name: "missing HEAD root", headRoot: null, productionRoot: rootA, allow: false },
-	{ name: "short HEAD root remains invalid with approval", headRoot: "short", productionRoot: rootA, allow: true },
-	{ name: "missing production root", headRoot: rootA, productionRoot: null, allow: false },
-	{ name: "short production root remains invalid with approval", headRoot: rootA, productionRoot: "short", allow: true },
+const invalidRootCases: {
+	name: string;
+	headRoot: string | null;
+	productionRoot: string | null;
+	allow: boolean;
+}[] = [
+	{
+		name: "missing HEAD root",
+		headRoot: null,
+		productionRoot: rootA,
+		allow: false,
+	},
+	{
+		name: "short HEAD root remains invalid with approval",
+		headRoot: "short",
+		productionRoot: rootA,
+		allow: true,
+	},
+	{
+		name: "missing production root",
+		headRoot: rootA,
+		productionRoot: null,
+		allow: false,
+	},
+	{
+		name: "short production root remains invalid with approval",
+		headRoot: rootA,
+		productionRoot: "short",
+		allow: true,
+	},
 ];
 
 for (const scenario of invalidRootCases) {
@@ -503,16 +654,38 @@ for (const scenario of invalidRootCases) {
 		});
 		const result = f.run(f.updateArgs(rootA, scenario.allow));
 		assert.equal(result.status, 1);
-		assert.match(f.state().failure, /Missing or invalid Drive root configuration/);
-		assert.equal(f.calls().some((call) => call.command === "push"), false);
+		assert.match(
+			f.state().failure ?? "",
+			/Missing or invalid Drive root configuration/,
+		);
+		assert.equal(
+			f.calls().some((call) => call.command === "push"),
+			false,
+		);
 	});
 }
 
 const cloneValidationCases = [
-	{ name: "extra files", mode: "extra", error: /Refusing unmanaged GAS project/ },
-	{ name: "missing server file", mode: "missing-code", error: /Incomplete remote project clone/ },
-	{ name: "unowned server file", mode: "unowned", error: /Missing skill ownership marker/ },
-	{ name: "both server extensions", mode: "duplicate", error: /ambiguous Code\.js and Code\.gs/ },
+	{
+		name: "extra files",
+		mode: "extra",
+		error: /Refusing unmanaged GAS project/,
+	},
+	{
+		name: "missing server file",
+		mode: "missing-code",
+		error: /Incomplete remote project clone/,
+	},
+	{
+		name: "unowned server file",
+		mode: "unowned",
+		error: /Missing skill ownership marker/,
+	},
+	{
+		name: "both server extensions",
+		mode: "duplicate",
+		error: /ambiguous Code\.js and Code\.gs/,
+	},
 ];
 
 for (const scenario of cloneValidationCases) {
@@ -520,8 +693,11 @@ for (const scenario of cloneValidationCases) {
 		const f = fixture(t, { existing: true, cloneMode: scenario.mode });
 		const result = f.run(f.updateArgs());
 		assert.equal(result.status, 1);
-		assert.match(f.state().failure, scenario.error);
-		assert.equal(f.calls().some((call) => call.command === "push"), false);
+		assert.match(f.state().failure ?? "", scenario.error);
+		assert.equal(
+			f.calls().some((call) => call.command === "push"),
+			false,
+		);
 	});
 }
 
@@ -544,7 +720,9 @@ test("fresh deployment canonicalizes symlinked workdir parent paths", (t) => {
 	assert.equal(result.status, 0, result.stderr);
 	const calls = f.calls();
 	assert.ok(calls.length > 0);
-	assert.ok(calls.every((call) => call.cwd.startsWith(expectedWork + path.sep)));
+	assert.ok(
+		calls.every((call) => call.cwd.startsWith(expectedWork + path.sep)),
+	);
 	assert.ok(
 		calls.every((call) => call.projectPath.startsWith(expectedWork + path.sep)),
 	);
@@ -583,7 +761,7 @@ test("existing deployment preserves custom deployment description on update", (t
 	const result = f.run(f.updateArgs());
 	assert.equal(result.status, 0, result.stderr);
 	assert.equal(
-		f.remote("deployments.json")[0].description,
+		f.remoteDeployments()[0]?.description,
 		"Production HTML directory",
 	);
 });

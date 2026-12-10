@@ -23,6 +23,8 @@
 	"include": [
 		"skills/gas-html-artifact/scripts/deploy.mts",
 		"skills/gas-drive-html-server/scripts/deploy.mts",
-		"tests/gas_html_artifact/deploy.test.mts"
+		"tests/gas_html_artifact/deploy.test.mts",
+		"tests/gas_drive_html_server/deploy.test.mts",
+		"tests/gas_drive_html_server/runtime.test.mts"
 	]
 }
