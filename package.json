@@ -24,7 +24,7 @@
 	},
 	"license": "AGPL-3.0-only",
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.9",
+		"@biomejs/biome": "^2.6.10",
 		"@google/clasp": "3.4.1",
 		"@types/node": "26.6.11",
 		"oxfmt": "^0.81.0",
