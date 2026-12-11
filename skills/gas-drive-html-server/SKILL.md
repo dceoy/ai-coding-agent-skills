@@ -9,7 +9,7 @@ Use `scripts/deploy.mjs` with the bundled GAS templates. Do not regenerate the d
 
 ## CLI
 
-Prerequisites: Node.js >=22.23.4, Google's `@google/clasp` CLI installed so `clasp` is on `PATH` (for example `npm install -g @google/clasp`), `clasp login`, and the Apps Script API enabled. Run from the Skill directory (the installed Skill's root, or `skills/gas-drive-html-server` in a repository checkout), with a new workdir for each attempt:
+Prerequisites: Node.js >=22.23.4, Google's `@google/clasp` CLI (>=3) installed so `clasp` is on `PATH` (for example `npm install -g @google/clasp`), `clasp login`, and the Apps Script API enabled. Run from the Skill directory (the installed Skill's root, or `skills/gas-drive-html-server` in a repository checkout), with a new workdir for each attempt:
 
 ```bash
 # New Web App (private by default)
@@ -30,6 +30,7 @@ Optional policy: specify `--access` (`MYSELF`, `DOMAIN`, `ANYONE`, `ANYONE_ANONY
 
 - Confirm the real Drive folder ID, deployer permissions, and intended audience. Review HTML, scripts, and editors for sensitive content; future Drive changes are served automatically.
 - Default: `MYSELF` / `USER_DEPLOYING`. With `USER_DEPLOYING`, viewers can access the selected private Drive HTML without Drive permissions. Broader exposure requires explicit authorization.
+- `clasp` deployment does not grant the Apps Script project's own `drive.readonly` OAuth consent. After creating a new Web App (especially before sharing `USER_DEPLOYING` deployments with `DOMAIN`, `ANYONE`, or `ANYONE_ANONYMOUS`), the deployer must authorize the script once in a browser via the Apps Script editor or by opening the Web App URL.
 - Updating requires exclusive remote coordination. The CLI enforces policy and integrity checks, but cannot atomically prevent concurrent edits.
 - On failure, inspect private workdir `deployment.json` and `.clasp.json` before any retry: remote creation/deployment may already have succeeded. Do not disclose credentials.
 - Return the deployment URL, and distinguish CLI metadata verification from a separately authorized runtime smoke test.

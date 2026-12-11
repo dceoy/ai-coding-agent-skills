@@ -50,12 +50,12 @@ const save = () => {
 function claspEnvironment() {
 	const env = { ...process.env };
 	for (const key of Object.keys(env)) {
-		if (/^(DEBUG|NODE_OPTIONS|NODE_PATH|CLASP_CONFIG_.*)$/i.test(key)) {
+		if (/^(DEBUG|NODE_OPTIONS|NODE_PATH|CLASP_.*)$/i.test(key)) {
 			delete env[key];
 		}
 	}
 	if (fs.existsSync(localBin)) {
-		env["PATH"] = [env["PATH"], localBin].filter(Boolean).join(path.delimiter);
+		env["PATH"] = [localBin, env["PATH"]].filter(Boolean).join(path.delimiter);
 	}
 	return env;
 }
@@ -73,10 +73,14 @@ function run(args, cwd, asJson = true, parseJsonOutput = asJson) {
 				encoding: "utf8",
 				input: "",
 			});
-			return !r.error && r.status === 0;
+			if (r.error || r.status !== 0 || typeof r.stdout !== "string") {
+				return false;
+			}
+			const major = Number(r.stdout.trim().match(/^(\d+)\./)?.[1]);
+			return major >= 3;
 		});
 	}
-	check(runner, "Official @google/clasp CLI was not found.");
+	check(runner, "Official @google/clasp CLI (>=3) was not found.");
 	const [exe, ...prefix] = runner;
 	const r = spawnSync(
 		exe,
@@ -318,11 +322,14 @@ try {
 		!fresh || (!v["allow-folder-change"] && !v["allow-policy-change"]),
 		"Change-approval flags are update-only.",
 	);
-	work = path.resolve(v.workdir);
+	const resolvedWork = path.resolve(v.workdir);
+	const workParent = path.dirname(resolvedWork);
 	check(
-		!fs.existsSync(work) && fs.existsSync(path.dirname(work)),
+		!fs.existsSync(resolvedWork) && fs.existsSync(workParent),
 		"Workdir must be fresh with an existing parent.",
 	);
+	work = path.join(fs.realpathSync(workParent), path.basename(resolvedWork));
+	check(!fs.existsSync(work), "Workdir must be fresh with an existing parent.");
 	fs.mkdirSync(work, { mode: 0o700 });
 	workCreated = true;
 	fs.writeFileSync(path.join(work, ".claspignore"), "");
@@ -340,6 +347,7 @@ try {
 	let chosen;
 	let before;
 	let oldUrl;
+	let deploymentDescription = "gas-drive-html-server";
 	const templateManifest = readJson(path.join(templateDir, "appsscript.json"));
 	if (fresh) {
 		chosen = requested || { access: "MYSELF", executeAs: "USER_DEPLOYING" };
@@ -356,6 +364,12 @@ try {
 				selected.versionNumber > 0,
 			"Deployment not found.",
 		);
+		if (
+			typeof selected.description === "string" &&
+			selected.description !== ""
+		) {
+			deploymentDescription = selected.description;
+		}
 		const production = path.join(work, "production");
 		clone(state.scriptId, production, selected.versionNumber);
 		const productionManifest = readJson(
@@ -495,6 +509,8 @@ try {
 				state.deploymentId,
 				"--versionNumber",
 				String(state.version),
+				"--description",
+				deploymentDescription,
 			]);
 	check(
 		validDeploy(deployment.deploymentId) &&

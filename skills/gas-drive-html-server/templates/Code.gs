@@ -5,12 +5,13 @@ function isDriveId_(value) {
 	return typeof value === "string" && /^[A-Za-z0-9_-]{10,}$/.test(value);
 }
 
-// Only serve objects whose parent chain reaches the configured root. No shortcuts.
+// Only serve non-trashed objects whose active parent chain reaches the configured root. No shortcuts.
 function isWithinRoot_(item) {
 	const pending = [item];
 	const visited = new Set();
 	while (pending.length) {
 		const current = pending.pop();
+		if (current.isTrashed()) continue;
 		const id = current.getId();
 		if (id === ROOT_FOLDER_ID) return true;
 		if (visited.has(id)) continue;
@@ -90,7 +91,9 @@ function doGet(e) {
 			if (!isHtml_(file) || !isWithinRoot_(file)) return errorPage_();
 			return HtmlService.createHtmlOutput(
 				file.getBlob().getDataAsString("UTF-8"),
-			).setTitle(file.getName());
+			)
+				.setTitle(file.getName())
+				.addMetaTag("viewport", "width=device-width, initial-scale=1");
 		}
 		if (p.dir !== undefined && !isDriveId_(p.dir)) return errorPage_();
 		const folder = p.dir ? DriveApp.getFolderById(p.dir) : root;
@@ -109,7 +112,10 @@ function doGet(e) {
 				encodeURIComponent(row.id),
 		}));
 		template.homeUrl = baseUrl;
-		return template.evaluate().setTitle(template.title);
+		return template
+			.evaluate()
+			.setTitle(template.title)
+			.addMetaTag("viewport", "width=device-width, initial-scale=1");
 	} catch (_) {
 		// Never disclose private file names, IDs, or Drive exceptions in errors.
 		return errorPage_();
