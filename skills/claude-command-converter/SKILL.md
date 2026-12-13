@@ -97,7 +97,7 @@ description: Complete description including what the skill does and when to use 
    - **Frontmatter**: Keep `name` and `description` only.
    - **Enhance description**: Expand to include when to use the skill.
    - **Convert `$ARGUMENTS`**: Document as Inputs section.
-   - **Structure workflow**: Extract steps into numbered Workflow section.
+   - **Structure workflow**: Carry the command's instructions into a Workflow section with their reasons; use numbered steps only where the source's order matters.
    - **Add "When to Use"**: Derive from command context and description.
    - **Add "Outputs"**: List generated files/artifacts.
    - **Convert handoffs**: Add "Next Steps" section referencing related skills.

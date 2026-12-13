@@ -9,7 +9,7 @@ Use `scripts/deploy.mjs` with the bundled GAS templates. Do not regenerate the d
 
 ## CLI
 
-Prerequisites: Node.js >=22.23.4, Google's `@google/clasp` CLI (>=3) installed so `clasp` is on `PATH` (for example `npm install -g @google/clasp`), `clasp login`, and the Apps Script API enabled. Run from the Skill directory (the installed Skill's root, or `skills/gas-drive-html-server` in a repository checkout), with a new workdir for each attempt:
+Prerequisites: Node.js >=22.23.4, Google's `@google/clasp` CLI (>=3) reachable through `pnpm exec clasp`, `npx --no-install`, or `clasp` on `PATH` (the CLI tries them in that order; for example `npm install -g @google/clasp`), `clasp login`, and the Apps Script API enabled. Run from the Skill directory (the installed Skill's root, or `skills/gas-drive-html-server` in a repository checkout), with a new workdir for each attempt:
 
 ```bash
 # New Web App (private by default)
