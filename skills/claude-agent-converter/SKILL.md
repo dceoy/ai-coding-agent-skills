@@ -110,7 +110,7 @@ description: Complete description including what the skill does and when to use 
    - **Enhance description**: Expand to include when to use the skill.
    - **Extract "When to Use"**: From mode selection criteria in agent prompt.
    - **Document Inputs**: What information the skill needs to operate.
-   - **Structure Workflow**: Convert agent instructions to numbered steps.
+   - **Structure Workflow**: Carry the agent's instructions over with their reasons; use numbered steps only where the source's order matters.
    - **List Outputs**: Expected artifacts or results.
    - **Note Tool Usage**: Document which tools the workflow uses.
    - **Document Constraints**: Read-only modes, permission requirements.
