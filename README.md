@@ -38,10 +38,6 @@ All skills are located in `skills/` and surfaced through shared discovery or run
 - `parameterized-tests` - Prefer native parameterized or table-driven tests for repeated unit-test cases that share the same test logic
 - `simplify-codebase` - Reduce maintenance surface under KISS/DRY/YAGNI, explicitly or proactively when worthwhile
 
-### AI Tools
-
-- `oracle-chatgpt` - Send one arbitrary prompt to ChatGPT through Oracle browser mode and return the captured response without reinterpretation
-
 ### Standalone Tools
 
 - `scripts/oracle-pr-sweep.sh [--debug] [--max-count=<int>]` - Submit an open-PR batch review through Oracle + ChatGPT `@GitHub`, requesting one `COMMENT` review per current PR. Runs Oracle in the foreground in browser mode with `gpt-6` (requires Oracle 0.20.1+ and GPT-6 browser access), waiting for the browser session to finish. The CLI exit status does not independently confirm that GitHub reviews were published. The wrapper retains no separate status or output log; use `oracle status` or `oracle session <id>` for Oracle-managed runs. The positional `[MAX_COUNT]` form remains supported; the default limit is 20 (range 1-50).
@@ -50,11 +46,6 @@ All skills are located in `skills/` and surfaced through shared discovery or run
 
 - `gas-html-artifact` - Deploy an existing HTML artifact to Apps Script HTML Service with clasp, preserving compatible bytes and existing project files
 - `gas-drive-html-server` - Deploy an independent Drive-backed HTML directory index as a GAS Web App, with live folder listings and no HTML redeploys
-
-### Skill Management
-
-- `claude-agent-converter` - Convert Claude Code agents to portable skills
-- `claude-command-converter` - Convert Claude Code commands to portable skills
 
 ## Related projects
 
@@ -91,7 +82,7 @@ Install and authenticate the required CLI tools before running skills:
 - **Codex CLI** - For `.agents/skills/`
   - Install: `npm install -g @openai/codex`
   - Auth: run `codex login`
-- **Oracle CLI** - For `oracle-chatgpt` and `scripts/oracle-pr-sweep.sh`
+- **Oracle CLI** - For `scripts/oracle-pr-sweep.sh`
   - Install: `npm install -g @steipete/oracle`
   - ChatGPT: sign in for Oracle browser mode
   - Remote browser routing is optional and uses Oracle's native configuration
