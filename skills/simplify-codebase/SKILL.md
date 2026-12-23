@@ -34,7 +34,7 @@ Reduce the repository to the smallest clear implementation that satisfies curren
 
 ## Comment-only requests
 
-When the request is only about comments, apply the comments rule and leave other simplifications alone. Use the files or diff the user names; otherwise, use the current diff against the default branch, including staged, unstaged, and untracked files, and judge only comments the diff adds or changes. For a warning about an internal constraint, offer the cheapest enforcement and implement it only after the user approves (or already asked for it); until then, keep the warning.
+When the request is only about comments, apply the comments rule and leave other simplifications alone. Use the files or diff the user names; otherwise, use the current diff against the default branch, including staged, unstaged, and untracked files, and judge only comments the diff adds or changes. For a proven warning about an internal constraint, offer the cheapest enforcement and implement it only after the user approves (or already asked for it); until then, keep the warning.
 
 ## Workflow
 
