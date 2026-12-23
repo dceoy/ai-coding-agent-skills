@@ -49,7 +49,7 @@ All skills are located in `skills/` and surfaced through shared discovery or run
 
 ## Related projects
 
-For issue-to-PR implementation, pull request review, and feedback resolution, see [dceoy/pr-loop](https://github.com/dceoy/pr-loop). It is maintained separately and provides the `issue-to-pr`, `pr-review`, `pr-feedback-triage`, and composite `pr-loop` agent skills.
+For turning tasks and issues into pull requests, pull request review, and feedback resolution, see [dceoy/pr-loop](https://github.com/dceoy/pr-loop). It is maintained separately and provides the `task-to-pr`, `pr-review`, `pr-feedback-triage`, and composite `pr-loop` agent skills.
 
 ## Structure
 
@@ -92,6 +92,7 @@ Install and authenticate the required CLI tools before running skills:
 - Skills do not always auto-run; use your agent's skill invocation flow or ask for the skill explicitly.
 - For Claude Code Routines, CI, and other autonomous workflows, invoke the canonical skill under `skills/` and pass runtime-specific context externally.
 - If a skill fails, open its `SKILL.md` and verify prerequisites and command syntax.
+- `commit` and `commit-push-pr` pre-approve `git commit` with a broad wildcard, so their rule against bypassing commit hooks is guidance, not a permission-level guarantee. Where it is a hard requirement, enforce it with a `PreToolUse` hook.
 
 ## Troubleshooting
 
