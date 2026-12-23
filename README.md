@@ -49,7 +49,7 @@ All skills are located in `skills/` and surfaced through shared discovery or run
 
 ## Related projects
 
-For issue-to-PR implementation, pull request review, and feedback resolution, see [dceoy/pr-loop](https://github.com/dceoy/pr-loop). It is maintained separately and provides the `issue-to-pr`, `pr-review`, `pr-feedback-triage`, and composite `pr-loop` agent skills.
+For turning tasks and issues into pull requests, pull request review, and feedback resolution, see [dceoy/pr-loop](https://github.com/dceoy/pr-loop). It is maintained separately and provides the `task-to-pr`, `pr-review`, `pr-feedback-triage`, and composite `pr-loop` agent skills.
 
 ## Structure
 
