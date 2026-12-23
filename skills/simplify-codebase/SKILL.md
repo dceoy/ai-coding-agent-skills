@@ -1,6 +1,6 @@
 ---
 name: simplify-codebase
-description: Reduce a repository's maintenance surface and reader load across the whole codebase with behavior-preserving refactoring under KISS, DRY, and YAGNI. Use when asked to simplify, shrink, deduplicate, remove dead code, strip workaround comments, reshape boundaries or domain types, or refactor for maintainability, and proactively when the agent identifies clear, material simplification opportunities.
+description: Reduce a repository's maintenance surface and reader load across the whole codebase with behavior-preserving refactoring under KISS, DRY, and YAGNI. Use when asked to simplify, shrink, deduplicate, remove dead code, remove, audit, or clean up code comments, reshape boundaries or domain types, or refactor for maintainability, and proactively when the agent identifies clear, material simplification opportunities.
 ---
 
 # Simplify Codebase
@@ -18,9 +18,23 @@ Reduce the repository to the smallest clear implementation that satisfies curren
 - **Boundary discipline:** Validate, narrow types, and handle raw external errors once at system boundaries (CLI, config, network, database, external APIs), parsing raw data into domain types. Inside the boundary, trust internal types, delete redundant re-validation or nil checks, and keep business logic in pure functions behind thin adapters.
 - **Model the domain and use the type system:** Replace scattered conditionals, synchronized booleans, or repeated shape assumptions across files with explicit structures (discriminated unions, state machines, maps/registries, reducers) that eliminate branches and make illegal states unrepresentable. In statically-typed codebases, enforce exhaustive variant handling, brand distinct semantic primitives when mix-ups are possible, and derive types from authoritative schemas instead of maintaining parallel hand-written definitions. Keep simple local code boring when an abstraction would add indirection without removing branches or invalid states.
 - **Redesign from first principles when patches accumulate:** When repeated workarounds or layered patches obscure a design, step back and reshape toward the cleanest structure (one owner per state, one supported way per task, minimal caller knowledge) rather than bolting on another guard.
-- **Comments, suppressions, and redundant prose:** Delete narration comments, section banners, commented-out dead code, and redundant docs that only restate code, types, or enforced checks. Treat workaround comments, "do not remove" warnings on internal code, and correctness-hiding lint or type suppressions as refactoring signals—fix the underlying code or encode the real constraint in types, lints, or tests rather than keeping prose apologies. Keep only legal/license headers, public API contract docs, non-obvious external/platform/vendor constraints we cannot change, internal correctness or constraint warnings (such as lock ordering that prevents deadlocks) until an enforceable replacement—a type, lint, or test—is implemented and verified, style-only formatter ignores, and issue/RFC links for constraints code cannot express.
+- **Comments, suppressions, and redundant prose:** Code should explain itself. Delete narration comments, section banners, commented-out dead code, justifications for workarounds, and redundant docs that only restate code, types, or enforced checks. A comment or suppression that explains surprising internal code is a refactoring signal: fix the cause and remove the workaround, or report it as open if the fix needs a redesign or falls outside the scope. A suppression that hides a correctness or safety error is always such a case. Keep only:
+  - Legal and license headers.
+  - Public API contract documentation.
+  - Non-obvious behavior forced by an external dependency, platform, vendor, or protocol that the repository cannot change.
+  - Issue or RFC links for constraints code cannot express.
+  - Suppressions for style-only or demonstrably faulty rules, including formatter ignores.
+  - Directives that change how code is built or run, such as shebangs, encoding lines, build tags, and pragmas.
+  - Warnings about a real internal correctness constraint, such as lock ordering, until an enforcement (type, runtime check, test, or lint rule) is implemented and verified.
+
+  Apply an exception only if its claim holds on a live code path. Trace the named symbol or call, or check history, instead of trusting words such as `IMPORTANT` or `do not remove`; delete the comment if the claim is unproven.
+
 - **Test behavior, not implementation:** Keep and write tests that assert observable behavior through public interfaces (return values, errors, readable state, external side effects). Do not delete behavioral tests merely to shrink the repository, but update or delete tests pinned solely to pre-refactor private helpers or internal call order.
 - **Scope and safety guardrails:** Invoke proactively when high-confidence simplification would materially improve maintainability, keeping scope proportional so it does not displace the user's primary task. Do not add features, dependencies, tools, speculative abstractions, or unrelated cleanup. Do not edit generated/vendored outputs directly. Preserve unrelated user changes; stop if the work cannot be isolated safely.
+
+## Comment-only requests
+
+When the request is only about comments, apply the comments rule and leave other simplifications alone. Use the files or diff the user names; otherwise, use the current diff against the default branch, including staged, unstaged, and untracked files, and judge only comments the diff adds or changes. For a proven warning about an internal constraint, offer the cheapest enforcement and implement it only after the user approves (or already asked for it); until then, keep the warning.
 
 ## Workflow
 
@@ -33,4 +47,4 @@ Reduce the repository to the smallest clear implementation that satisfies curren
 
 ## Output
 
-Report significant deletions, consolidations, and structural reshapes; pinned behavior and verification/equivalence results; preserved contracts; any unenforced constraints or out-of-scope root causes left open; and valuable candidates left unchanged because safe removal could not be proven.
+Report significant deletions, consolidations, and structural reshapes; comments deleted and those kept with the reason; pinned behavior and verification/equivalence results; preserved contracts; any unenforced constraints or out-of-scope root causes left open; and valuable candidates left unchanged because safe removal could not be proven.
