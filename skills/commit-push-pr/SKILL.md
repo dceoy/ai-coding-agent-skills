@@ -15,4 +15,4 @@ Turn the current relevant work into a pull request.
 5. Push with exactly `git push -u origin HEAD`. Never force-push.
 6. If the branch already has an open PR (`gh pr view`), report its URL instead of creating another. Otherwise open a pull request with `gh pr create`, following repository-specific PR guidance when present.
 
-If a commit hook or push fails, fix the cause or report it; do not bypass hooks (for example with `--no-verify`). The `git commit` pre-approval is a broad wildcard, so this is behavioral guidance rather than a permission-level guarantee; enforce it with a `PreToolUse` hook where it is a hard requirement. Preserve unrelated user changes and avoid unrelated cleanup or refactors. Report the resulting PR URL.
+If a commit hook or push fails, fix the cause or report it; do not bypass hooks (for example with `--no-verify`). Preserve unrelated user changes and avoid unrelated cleanup or refactors. Report the resulting PR URL.
