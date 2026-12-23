@@ -35,9 +35,8 @@ All skills are located in `skills/` and surfaced through shared discovery or run
 
 ### Code Quality
 
-- `no-comment` - Delete comments from a diff or chosen files, and fix or encode what they were apologizing for
 - `parameterized-tests` - Prefer native parameterized or table-driven tests for repeated unit-test cases that share the same test logic
-- `simplify-codebase` - Reduce maintenance surface under KISS/DRY/YAGNI, explicitly or proactively when worthwhile
+- `simplify-codebase` - Reduce maintenance surface under KISS/DRY/YAGNI, explicitly or proactively when worthwhile; also removes or audits code comments
 
 ### Standalone Tools
 
